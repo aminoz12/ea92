@@ -69,7 +69,10 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       // Lines saved by an earlier version of the site carried the part's
       // reference ("tecdoc-…"): they can no longer be paid for and must not be shown.
       setCart(Array.isArray(stored.cart) ? stored.cart.filter((l) => typeof l?.slug === 'string' && !l.slug.startsWith('tecdoc-')) : [])
-      setVehicleState(stored.vehicle ?? null)
+      // Only a real vehicle (plate lookup or catalogue choice) is kept: a demo
+      // car remembered from an earlier version of the site is dropped.
+      const v = stored.vehicle
+      setVehicleState(v && (v.source === 'siv' || v.source === 'tecdoc') ? v : null)
     }
     setHydrated(true)
   }, [])

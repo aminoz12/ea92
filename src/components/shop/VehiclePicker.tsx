@@ -98,7 +98,6 @@ export function VehiclePicker({
           </p>
           <p className={`text-sm ${dark ? 'text-white/70' : 'text-gray-500'}`}>
             {vehicle.fuel} · {vehicle.yearsLabel ?? vehicle.year}
-            {vehicle.source === 'demo' && ' · véhicule de démonstration'}
           </p>
         </div>
         <div className={`flex items-center gap-4 text-sm font-semibold ${compact ? 'w-full' : ''}`}>

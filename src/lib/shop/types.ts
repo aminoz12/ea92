@@ -128,8 +128,8 @@ export interface Vehicle {
   ktype?: number
   /** Production period, shown instead of `year` when the vehicle was picked by make and model. */
   yearsLabel?: string
-  /** 'siv' = identified by its plate; 'tecdoc' = picked by make and model in the catalogue; 'demo' = placeholder when the plate API is not configured. */
-  source: 'siv' | 'demo' | 'tecdoc'
+  /** 'siv' = identified by its plate; 'tecdoc' = picked by make and model in the catalogue. */
+  source: 'siv' | 'tecdoc'
 }
 
 export type FulfilmentMode = 'retrait' | 'coursier' | 'colis' | 'montage'

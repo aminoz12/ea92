@@ -11,8 +11,8 @@ import 'server-only'
 //      AUTOPRECISION_VEHICLE_TOKEN (header X-Auth-Token).
 //      Every lookup uses one credit of the account, and the account has a
 //      daily limit: answers are kept for 30 days so a plate is paid for once.
-//      Without the two variables (local demo) a plate returns a DEMO vehicle
-//      (source: 'demo').
+//      Without the two variables the plate search answers "unavailable":
+//      never a made-up car (the owner wants real data only, 6 Dec 2026).
 //
 //   2. By make / model / engine, picked in the TecDoc catalogue: connected
 //      (see autoprecision/catalog.server.ts). The vehicle then carries its
@@ -22,7 +22,7 @@ import 'server-only'
 // ---------------------------------------------------------------------------
 
 import { unstable_cache } from 'next/cache'
-import { DEMO_VEHICLES, isValidFrenchPlate } from './vehicle'
+import { isValidFrenchPlate } from './vehicle'
 import { brandCase, getCar, type CatalogCar } from './autoprecision/catalog.server'
 import type { Vehicle } from '../shop/types'
 
@@ -31,18 +31,6 @@ export class VehicleLookupError extends Error {}
 
 const PLATE_NOT_FOUND = 'Aucun véhicule trouvé pour cette plaque. Vérifiez-la ou choisissez votre véhicule par marque et modèle.'
 const THIRTY_DAYS = 30 * 86_400
-
-function demoVehicle(plate: string): Vehicle {
-  // Deterministic: the same plate always gives the same demo vehicle.
-  let h = 0
-  for (const ch of plate) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  const v = DEMO_VEHICLES[h % DEMO_VEHICLES.length]
-  // The real plate provider returns the date of first registration (DPMC,
-  // box B of the carte grise); the demo derives a stable one from the plate.
-  const month = String((h % 12) + 1).padStart(2, '0')
-  const day = String((h % 28) + 1).padStart(2, '0')
-  return { ...v, plate, firstRegistration: `${v.year}-${month}-${day}`, source: 'demo' }
-}
 
 /** TecDoc fuel wording → the four fuels the shop shows. */
 function shopFuel(fuel: string): Vehicle['fuel'] {
@@ -193,12 +181,7 @@ const cachedLookup = unstable_cache(lookupPlate, ['autoprecision-siv-plate'], { 
 
 export async function identifyVehicle(plate: string): Promise<Vehicle> {
   if (!isValidFrenchPlate(plate)) throw new VehicleLookupError('Plaque invalide')
-  if (!isPlateApiConfigured()) {
-    // The demo vehicle is for a developer's machine. On the deployed site a
-    // made-up car would list the wrong parts: say the search is unavailable.
-    if (process.env.NODE_ENV === 'production') throw new Error('Plate API not configured (AUTOPRECISION_VEHICLE_API_URL / _TOKEN)')
-    return demoVehicle(plate)
-  }
-  // Connected: never fall back to a demo vehicle, a wrong car would list the wrong parts.
+  // Real data only, on every machine: a made-up car would list the wrong parts.
+  if (!isPlateApiConfigured()) throw new Error('Plate API not configured (AUTOPRECISION_VEHICLE_API_URL / _TOKEN)')
   return cachedLookup(plate)
 }
