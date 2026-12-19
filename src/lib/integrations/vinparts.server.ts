@@ -48,8 +48,17 @@ export class VinPartsError extends Error {
   }
 }
 
-/** A value pasted in a hosting form often keeps its quotes or a trailing space / line break: not part of the login. */
-const clean = (raw: string | undefined) => (raw ?? '').trim().replace(/^(["'])(.*)\1$/s, '$2').trim()
+/**
+ * A value pasted in a hosting form often keeps its quotes or a trailing space /
+ * line break: not part of the login. Same for a "\$" copied from a .env file,
+ * where the "$" of a value has to be escaped: the hosting form takes it literally.
+ */
+const clean = (raw: string | undefined) =>
+  (raw ?? '')
+    .trim()
+    .replace(/^(["'])(.*)\1$/s, '$2')
+    .trim()
+    .replace(/\\\$/g, '$')
 const credentials = () => ({ principal: clean(process.env.VINPARTS_PRINCIPAL), secret: clean(process.env.VINPARTS_SECRET) })
 
 export const isVinPartsConfigured = () => {
