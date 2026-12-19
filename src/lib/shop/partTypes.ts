@@ -19,25 +19,21 @@ export const GENART = {
 } as const
 
 /**
- * TecDoc part type → the groups of YQ's universal tree that hold the same
- * parts, in order of preference (a vehicle has one or the other). Codes read
- * in YQ's tree on 27 Nov 2026; they are the same for every make. Only a
- * preference: a part type that is not listed here gets its group from
- * TecDoc's classic tree (see yqGroupsFor in lib/shop/preciseFit.server.ts).
+ * VIN Parts (the makers' data, lib/integrations/vinparts.server.ts) tags each
+ * of its part families with a TecDoc part type. For most parts it is the one
+ * the catalogue lists them under; the differences seen on a Fiat 500, a
+ * Renault Clio, a Peugeot Expert and a VW Polo (19 Dec 2026) are listed here:
+ * catalogue part type → the other part types, or the family codes when VIN
+ * Parts gives no part type, that hold the same part.
  */
-export const YQ_GROUPS: Record<number, string[]> = {
-  [GENART.brakePads]: ['10130'], // Brake Pad Set
-  [GENART.brakeDiscs]: ['10132'], // Brake Disc
-  [GENART.oilFilter]: ['10359', '10570'], // Oil Filter (Filters / Lubrication)
-  [GENART.airFilter]: ['10360', '10484'], // Air Filter / Air Filter Housing
-  [GENART.cabinFilter]: ['10363', '10446'], // Air Filter, passenger compartment
-  [GENART.wiperBlades]: ['10233'], // Wiper Blade
-  [GENART.battery]: ['10142'], // Battery
-  [GENART.shockAbsorbers]: ['10221'], // Shock Absorber
-  [GENART.headlightBulb]: ['10527', '11758', '11567'], // Bulb, headlight
-  479: ['10151'], // Kit d'embrayage → Repair Kit, clutch complete
-  686: ['10251'], // Bougie d'allumage → Spark Plug
-  307: ['10553', '10505'], // Kit de courroie crantée → Timing Belt Set
+export const VINPARTS_ALSO: Record<number, { partTypes?: number[]; families?: string[] }> = {
+  // French makes: "Jeu de disques de frein avant (deux)" is tagged 3405 (brake kit).
+  [GENART.brakeDiscs]: { partTypes: [3405] },
+  // "Batterie", "Batterie arrière": no part type given.
+  [GENART.battery]: { families: ['6040000', '6040060'] },
+  686: { partTypes: [5020] }, // Bougie d'allumage
+  307: { partTypes: [1389] }, // Kit de courroie crantée ← "Jeu de courroie crantée/chaîne de distribution"
+  306: { partTypes: [1123] }, // Courroie crantée ← "Courroie crantée/chaîne de distribution"
 }
 
 /** What customers ask for most at the counter, in the order shown on the home page. */

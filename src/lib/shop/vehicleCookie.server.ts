@@ -24,12 +24,14 @@ export interface VehicleIdentity {
   /** TecDoc vehicle type (KTYP). */
   ktype: number
   vin: string
+  /** YYYY-MM-DD, from the plate lookup. Picks the model when the makers' data knows several for one VIN. */
+  firstRegistration?: string
 }
 
 export function sealVehicle(v: VehicleIdentity): string {
   const nonce = randomBytes(12)
   const cipher = createCipheriv('aes-256-gcm', key(), nonce)
-  const body = Buffer.concat([cipher.update(JSON.stringify({ k: v.ktype, v: v.vin }), 'utf8'), cipher.final()])
+  const body = Buffer.concat([cipher.update(JSON.stringify({ k: v.ktype, v: v.vin, d: v.firstRegistration }), 'utf8'), cipher.final()])
   return Buffer.concat([nonce, body, cipher.getAuthTag()]).toString('base64url')
 }
 
@@ -41,8 +43,9 @@ export function openVehicle(sealed: string | undefined): VehicleIdentity | null 
     const decipher = createDecipheriv('aes-256-gcm', key(), raw.subarray(0, 12))
     decipher.setAuthTag(raw.subarray(raw.length - 16))
     const plain = Buffer.concat([decipher.update(raw.subarray(12, raw.length - 16)), decipher.final()]).toString('utf8')
-    const j = JSON.parse(plain) as { k?: unknown; v?: unknown }
-    return typeof j.k === 'number' && Number.isInteger(j.k) && typeof j.v === 'string' && j.v ? { ktype: j.k, vin: j.v } : null
+    const j = JSON.parse(plain) as { k?: unknown; v?: unknown; d?: unknown }
+    if (typeof j.k !== 'number' || !Number.isInteger(j.k) || typeof j.v !== 'string' || !j.v) return null
+    return { ktype: j.k, vin: j.v, firstRegistration: typeof j.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(j.d) ? j.d : undefined }
   } catch {
     return null
   }

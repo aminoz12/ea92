@@ -20,6 +20,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false }, // supplier catalogue under test
 }
 
+// The first visit of a car asks the makers' data for it, which can take several seconds (kept 30 days afterwards).
+export const maxDuration = 30
+
 const PER_PAGE = 24
 
 const parseId = (value: string) => (/^\d{1,9}$/.test(value) ? Number(value) : null)

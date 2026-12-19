@@ -82,11 +82,12 @@ export const SHIPPING_WEIGHT = {
 export const PARCEL_FORBIDDEN_PART_TYPES: readonly number[] = [1]
 
 /* ------------------------------------------------------------------ */
-/*  Exact parts for the customer's car (YQ, by VIN)                    */
+/*  Exact parts for the customer's car (VIN Parts, by VIN)             */
 /* ------------------------------------------------------------------ */
-// Each new lookup is three calls to YQ (vehicle, part tree, parts). The answer
-// is then kept 30 days per VIN and part type, so these limits only count new
-// part types. ⚠️ YQ's prices and quotas are not known yet: tighten if needed.
+// A new car is one metered call to VIN Parts (the vehicle), then one per part
+// type (its original parts). The answers are kept 30 days per VIN and part
+// type, so these limits only count new part types. ⚠️ The price per call after
+// the free trial month (started 19 Dec 2026) is not known yet: tighten if needed.
 export const PRECISE_FIT = {
   perVisitor: [
     { limit: 20, windowMinutes: 10 },

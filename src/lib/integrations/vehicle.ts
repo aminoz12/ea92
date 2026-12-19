@@ -11,6 +11,9 @@ export const FRENCH_PLATE_RE = new RegExp(`^${PLATE_LETTER}{2}-[0-9]{3}-${PLATE_
 
 export const isValidFrenchPlate = (value: string) => FRENCH_PLATE_RE.test(value)
 
+/** 17 characters, letters and digits, never I, O or Q: what a VIN looks like. */
+export const isVin = (value: string) => /^[A-HJ-NPR-Z0-9]{17}$/.test(value)
+
 /** Normalise what the customer types into the AA-123-BB shape. */
 export function formatPlate(raw: string) {
   const c = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7)

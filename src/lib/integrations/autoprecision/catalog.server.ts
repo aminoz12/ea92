@@ -20,12 +20,6 @@ import { articleWeightKg, isParcelForbidden } from '../../shop/weight'
 const CDN = 'https://cdn.autoprecision.fr'
 /** TecDoc tree for passenger cars and light vans. */
 const LIGHT_VEHICLE_TREE = 2
-/**
- * TecDoc's classic tree for passenger cars: YQ's universal tree uses the same
- * nodes, numbered 89,900 lower (Brake Pad 100030 = YQ 10130, checked on every
- * node of a Fiat 500 on 28 Nov 2026). See lib/shop/preciseFit.server.ts.
- */
-const CLASSIC_TREE = 1
 /** Catalogue data changes with TecDoc releases, not during the day. */
 const ONE_DAY = 86_400
 
@@ -261,6 +255,13 @@ const IDENTIFYING_ATTRIBUTE =
 /** A part number compared without spaces, dots or dashes. */
 export const compact = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
+/**
+ * An original (manufacturer) number as it is compared: compact, and without
+ * leading zeros. The makers' data pads some numbers ("0000077365306" for
+ * Fiat's 77365306) and the catalogue does not.
+ */
+export const oeKey = (s: string) => compact(s).replace(/^0+/, '')
+
 /** The article's own weight when the catalogue gives it ("Poids [kg]", "Poids net [g]"), kg. */
 function catalogueWeightKg(a: RawArticle): number | undefined {
   for (const at of [...(a.attrs ?? []), ...(a.iattrs ?? [])]) {
@@ -388,23 +389,6 @@ export async function getCarFamilies(carId: number): Promise<CatalogFamily[]> {
   )
 }
 
-/**
- * Where a part type sits in TecDoc's classic tree for this vehicle: one chain
- * of node numbers per place (a part type can sit in several), the deepest
- * node first, the top-level family last.
- */
-export async function partTypePlaces(carId: number, genartId: number): Promise<number[][]> {
-  const tree = await call<{ childs?: RawTreeNode[] }>(`/genartTrees/${CLASSIC_TREE}/car/${carId}`)
-  const places: number[][] = []
-  const walk = (node: RawTreeNode, chain: number[]) => {
-    const here = [node.nodeId, ...chain]
-    if (node.genarts?.some((g) => g.aid === genartId)) places.push(here)
-    for (const child of node.childs ?? []) walk(child, here)
-  }
-  for (const top of tree.childs ?? []) walk(top, [])
-  return places
-}
-
 /** Articles of one part type that fit the vehicle. The API returns the whole list at once. */
 export async function listCarArticles(carId: number, genartId: number): Promise<CatalogArticle[]> {
   const raw = await call<RawArticle[]>(`/v2/cars/${carId}/genart/${genartId}?PageSize=200`, {})
@@ -413,18 +397,18 @@ export async function listCarArticles(carId: number, genartId: number): Promise<
 
 /**
  * The articles of that list that carry one of these original (manufacturer)
- * part numbers: article token → the numbers it carries (compacted). Same
- * request as listCarArticles, so it is answered from Next's cache. The numbers
- * are compared without spaces, dots or dashes ("7 736 530 6" = "77365306") and
- * never leave the server.
+ * part numbers: article token → the numbers it carries (as `oeKey` writes
+ * them). Same request as listCarArticles, so it is answered from Next's cache.
+ * The numbers are compared without spaces, dots, dashes or leading zeros
+ * ("7 736 530 6" = "0000077365306") and never leave the server.
  */
 export async function articlesWithOeNumbers(carId: number, genartId: number, oeNumbers: string[]): Promise<Map<string, string[]>> {
-  const wanted = new Set(oeNumbers.map(compact).filter((n) => n.length >= 5))
+  const wanted = new Set(oeNumbers.map(oeKey).filter((n) => n.length >= 5))
   const found = new Map<string, string[]>()
   if (!wanted.size) return found
   const raw = await call<RawArticle[]>(`/v2/cars/${carId}/genart/${genartId}?PageSize=200`, {})
   for (const a of Array.isArray(raw) ? raw : []) {
-    const carried = [...new Set((a.oems ?? []).flatMap((o) => (o.refs ?? []).map(compact)).filter((n) => wanted.has(n)))]
+    const carried = [...new Set((a.oems ?? []).flatMap((o) => (o.refs ?? []).map(oeKey)).filter((n) => wanted.has(n)))]
     if (carried.length) found.set(tokenOf(a, genartId), carried)
   }
   return found

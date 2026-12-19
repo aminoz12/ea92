@@ -18,7 +18,7 @@ export function PlateChip({ plate, className = '' }: { plate: string; className?
   )
 }
 
-// Plate → vehicle identification (YQ). Stores the vehicle in the shop context
+// Plate → vehicle identification. Stores the vehicle in the shop context
 // so every product card can show "compatible / non compatible".
 export function VehiclePicker({
   tone = 'light',

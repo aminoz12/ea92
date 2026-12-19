@@ -90,8 +90,12 @@ function attribute(answer: SivAnswer, ...names: string[]) {
   return undefined
 }
 
-/** SIV dates come as YYYYMMDD. */
-const isoDate = (d?: string) => (d && /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : undefined)
+/** SIV dates come as YYYYMMDD in the documentation, as YYYY-MM-DD in the answers seen on 19 Dec 2026. */
+function isoDate(d?: string) {
+  if (!d) return undefined
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d
+  return /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : undefined
+}
 
 /** KTYPs of the answer. From 2 000 000 up the number is a heavy-vehicle type (NTYP), which the catalogue pages do not cover. */
 const ktypesOf = (answer: SivAnswer) =>

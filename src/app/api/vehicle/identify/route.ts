@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server'
-import { isValidFrenchPlate } from '@/lib/integrations/vehicle'
+import { isValidFrenchPlate, isVin } from '@/lib/integrations/vehicle'
 import { identifyVehicle, VehicleLookupError } from '@/lib/integrations/vehicle.server'
 import { clientAddress, takeHit, type RateRule } from '@/lib/rateLimit.server'
 import { PLATE_LOOKUP } from '@/lib/shop/config'
-import { isVin } from '@/lib/integrations/yq.server'
 import { sealVehicle, VEHICLE_COOKIE, vehicleCookieOptions } from '@/lib/shop/vehicleCookie.server'
 
 const rules = (list: readonly { limit: number; windowMinutes: number }[]): RateRule[] =>
@@ -56,7 +55,7 @@ export async function POST(req: Request) {
     const res = NextResponse.json({ vehicle })
     // The VIN lets the catalogue pages show the parts of this exact car (see lib/shop/preciseFit.server.ts).
     const vin = vehicle.vin?.trim().toUpperCase() ?? ''
-    if (vehicle.ktype && isVin(vin)) res.cookies.set(VEHICLE_COOKIE, sealVehicle({ ktype: vehicle.ktype, vin }), vehicleCookieOptions())
+    if (vehicle.ktype && isVin(vin)) res.cookies.set(VEHICLE_COOKIE, sealVehicle({ ktype: vehicle.ktype, vin, firstRegistration: vehicle.firstRegistration }), vehicleCookieOptions())
     else res.cookies.delete(VEHICLE_COOKIE)
     return res
   } catch (err) {

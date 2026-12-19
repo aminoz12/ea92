@@ -5,8 +5,8 @@
 //  Two sources, read the same way:
 //   - TecDoc's fitting side, free French text ("Essieu avant gauche",
 //     "avant / du côté conducteur", "gauche / droite");
-//   - the maker's catalogue (YQ), English names of the part, its unit and its
-//     category ("PAD-SET", "735487227 - FRONT CALIPER LH", "FRONT WHEEL BRAKES").
+//   - the makers' data (VIN Parts), French names of the part family and of
+//     its group ("Jeu de plaquettes de frein avant", "Freins avant", "Train avant").
 //  A text that names both ends (left AND right, front AND rear) says nothing
 //  about that end: the part fits both.
 // ---------------------------------------------------------------------------

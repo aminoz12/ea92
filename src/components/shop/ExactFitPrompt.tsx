@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useShop } from '@/providers/ShopProvider'
 import { Icon } from '@/components/ui/Icon'
+import { isVin } from '@/lib/integrations/vehicle'
 import type { Vehicle } from '@/lib/shop/types'
 import { VehiclePicker } from './VehiclePicker'
 
@@ -16,8 +17,8 @@ import { VehiclePicker } from './VehiclePicker'
 //  - otherwise (make and model, or nothing): the customer is asked for the plate.
 
 const triedKey = (plate: string) => `ea92-exact-fit:${plate}`
-/** Same test as the server's before it keeps the VIN (lib/integrations/yq.server.ts, isVin). */
-const hasVin = (v?: Vehicle) => /^[A-HJ-NPR-Z0-9]{17}$/.test(v?.vin?.trim().toUpperCase() ?? '')
+/** Same test as the server's before it keeps the VIN. */
+const hasVin = (v?: Vehicle) => isVin(v?.vin?.trim().toUpperCase() ?? '')
 
 export function ExactFitPrompt({ carId, genartId }: { carId: number; genartId: number }) {
   const { vehicle, hydrated, setVehicle } = useShop()
