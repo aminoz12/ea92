@@ -5,8 +5,11 @@ import { Header } from '@/components/layout/Header'
 import { Footer } from '@/components/layout/Footer'
 import { HelpBanner } from '@/components/home/HelpBanner'
 import { CatalogVehicleBar } from '@/components/shop/CatalogVehicleBar'
+import { FamilyBrowser, type BrowserFamily, type BrowserWanted } from '@/components/shop/FamilyBrowser'
+import { Illustration, PartTypePhoto } from '@/components/shop/PartTypePhoto'
 import { Icon } from '@/components/ui/Icon'
 import { CatalogError, getCar, getCarFamilies, type CatalogCar, type CatalogFamily, type CatalogGenart } from '@/lib/integrations/autoprecision/catalog.server'
+import { byDemand, familyIllustration, familyPhotoPartTypes } from '@/lib/shop/familyImages'
 import { findPartTypes } from '@/lib/shop/partSearch'
 
 export const metadata: Metadata = {
@@ -32,14 +35,13 @@ const MOST_WANTED = [
   /^Bougie d.allumage$/i,
 ]
 
-const SHOWN_PER_FAMILY = 8
-
 const parseId = (value: string) => (/^\d{1,9}$/.test(value) ? Number(value) : null)
 const single = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? ''
 
 // The parts of one vehicle. With `?q=` (the header's search box, the home
 // page's "Je commande ma pièce") the customer's words are looked up among the
 // part types of this vehicle: the search always goes through the vehicle.
+// `?famille=` opens one family (read by FamilyBrowser).
 export default async function CarPartsPage({
   params,
   searchParams,
@@ -65,9 +67,24 @@ export default async function CarPartsPage({
   const wanted = MOST_WANTED.map((re) => [...all.values()].find((g) => re.test(g.name))).filter((g): g is CatalogGenart => Boolean(g))
   const vehicleName = car ? `${car.make} ${car.model} ${car.version}` : ''
 
-  const search = query && car ? findPartTypes(query, [...all.values()]) : null
   // The words name one part type: straight to the parts, prices and availability.
-  if (search?.exact) redirect(`/pieces/${carId}/${search.exact.id}`)
+  const named = query && car ? findPartTypes(query, [...all.values()]).exact : null
+  if (named) redirect(`/pieces/${carId}/${named.id}`)
+
+  const byName = (a: CatalogGenart, b: CatalogGenart) => a.name.localeCompare(b.name, 'fr')
+  // Each family with its picture: the shop's illustration, else a real photo of its most telling part.
+  const browserFamilies: BrowserFamily[] = byDemand(families).map((family) => {
+    const illustration = familyIllustration(family.name)
+    const types = family.groups.flatMap((group) => group.genarts).sort(byName)
+    return {
+      id: family.nodeId,
+      name: family.name,
+      count: family.genartCount,
+      picture: illustration ? <Illustration src={illustration} /> : <PartTypePhoto carId={carId} partTypes={familyPhotoPartTypes(family.name, types)} />,
+      groups: family.groups.map((group) => ({ name: group.name, types: [...group.genarts].sort(byName) })),
+    }
+  })
+  const browserWanted: BrowserWanted[] = wanted.map((g) => ({ ...g, picture: <PartTypePhoto carId={carId} partTypes={[g.id]} /> }))
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -93,100 +110,10 @@ export default async function CarPartsPage({
 
             <h1 className="mt-8 font-display text-3xl font-bold leading-tight text-gray-900 lg:text-4xl">Pièces compatibles</h1>
             <p className="mt-1 text-gray-600">
-              {all.size} types de pièces existent pour votre {car.make} {car.model}. Choisissez-en un pour voir les pièces qui se montent, avec leur prix.
+              {all.size} types de pièces existent pour votre {car.make} {car.model}. Cherchez la vôtre par son nom ou par famille : vous verrez les pièces qui se montent, avec leur prix.
             </p>
 
-            {search && (
-              <section className="mt-6" aria-labelledby="search-results">
-                <h2 id="search-results" className="font-display text-xl font-bold text-gray-900">
-                  {search.matches.length > 0 ? (search.approximate ? `Les plus proches de « ${query} »` : `« ${query} » pour votre ${car.make} ${car.model}`) : `Rien trouvé pour « ${query} »`}
-                </h2>
-                {search.matches.length > 0 ? (
-                  <div className="mt-3 overflow-hidden rounded-xl bg-white ring-1 ring-gray-200">
-                    <ul className="-mb-px -mr-px grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                      {search.matches.map((g) => (
-                        <li key={g.id} className="border-b border-r border-gray-200">
-                          <Link
-                            href={`/pieces/${carId}/${g.id}`}
-                            className="group flex h-full items-center justify-between gap-2 px-4 py-3.5 text-[15px] font-semibold leading-snug text-gray-900 hover:bg-gray-50 hover:text-secondary-600"
-                          >
-                            {g.name}
-                            <Icon name="chevron-right" strokeWidth={2.4} className="h-4 w-4 shrink-0 text-gray-400 group-hover:text-secondary-600" />
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : (
-                  <p className="mt-2 max-w-3xl text-gray-600">
-                    Aucun type de pièce ne porte ce nom pour ce véhicule. Essayez un autre mot (par exemple « plaquettes », « filtre à huile », « amortisseur »), parcourez les familles ci-dessous, ou écrivez-nous : nous trouvons la pièce pour vous.
-                  </p>
-                )}
-              </section>
-            )}
-
-            {wanted.length > 0 && (
-              <section className="mt-6" aria-labelledby="most-wanted">
-                <h2 id="most-wanted" className="font-display text-xl font-bold text-gray-900">
-                  Les plus demandées
-                </h2>
-                {/* Hairlines are each cell's own right/bottom border; the list overhangs the frame by 1px so the outer ones are clipped and an incomplete last row stays white. */}
-                <div className="mt-3 overflow-hidden rounded-xl bg-white ring-1 ring-gray-200">
-                  <ul className="-mb-px -mr-px grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                    {wanted.map((g) => (
-                      <li key={g.id} className="border-b border-r border-gray-200">
-                        <Link
-                          href={`/pieces/${carId}/${g.id}`}
-                          className="group flex h-full items-center justify-between gap-2 px-4 py-3.5 text-[15px] font-semibold leading-snug text-gray-900 hover:bg-gray-50 hover:text-secondary-600"
-                        >
-                          {g.name}
-                          <Icon name="chevron-right" strokeWidth={2.4} className="h-4 w-4 shrink-0 text-gray-400 group-hover:text-secondary-600" />
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </section>
-            )}
-
-            <section className="mt-10" aria-labelledby="families">
-              <h2 id="families" className="font-display text-xl font-bold text-gray-900">
-                Toutes les familles
-              </h2>
-              <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {families.map((family) => {
-                  const genarts = family.groups.flatMap((group) => group.genarts).sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-                  const first = genarts.slice(0, SHOWN_PER_FAMILY)
-                  const rest = genarts.slice(SHOWN_PER_FAMILY)
-                  const link = (g: CatalogGenart) => (
-                    <li key={g.id}>
-                      <Link href={`/pieces/${carId}/${g.id}`} className="block py-1 text-[15px] leading-snug text-gray-700 hover:text-secondary-600 hover:underline hover:underline-offset-4">
-                        {g.name}
-                      </Link>
-                    </li>
-                  )
-                  return (
-                    <div key={family.nodeId} className="rounded-xl bg-white p-5 ring-1 ring-gray-200">
-                      <h3 className="flex items-baseline justify-between gap-3 border-b border-gray-200 pb-2 font-display text-lg font-bold leading-tight text-gray-900">
-                        {family.name}
-                        <span className="shrink-0 text-sm font-semibold text-gray-500">{family.genartCount}</span>
-                      </h3>
-                      <ul className="mt-2">{first.map(link)}</ul>
-                      {rest.length > 0 && (
-                        <details className="group">
-                          <summary className="mt-1 flex cursor-pointer list-none items-center gap-1 py-1 text-sm font-semibold text-gray-900 hover:text-secondary-600 [&::-webkit-details-marker]:hidden">
-                            <Icon name="chevron-down" strokeWidth={2.4} className="h-4 w-4 transition-transform group-open:rotate-180" />
-                            <span className="group-open:hidden">Voir les {rest.length} autres</span>
-                            <span className="hidden group-open:inline">Réduire</span>
-                          </summary>
-                          <ul>{rest.map(link)}</ul>
-                        </details>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </section>
+            <FamilyBrowser carId={carId} carName={`${car.make} ${car.model}`} families={browserFamilies} wanted={browserWanted} initialQuery={query} />
 
             <div className="mt-10">
               <HelpBanner message={query ? `Bonjour, je cherche « ${query} » pour ma ${vehicleName}.` : `Bonjour, je cherche une pièce pour ma ${vehicleName}.`} />

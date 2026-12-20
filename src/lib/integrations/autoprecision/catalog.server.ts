@@ -395,6 +395,54 @@ export async function listCarArticles(carId: number, genartId: number): Promise<
   return (Array.isArray(raw) ? raw : []).map((a) => article(a, genartId))
 }
 
+// A families page asks for the picture of a couple of dozen part types at once:
+// the catalogue is asked for a few at a time.
+const PHOTO_LOOKUPS_AT_ONCE = 4
+let photoLookups = 0
+const photoWaiters: (() => void)[] = []
+
+// The catalogue does not say what a picture shows. Seen on 21 Dec 2026: these
+// brands send a clean photo of the part on white…
+const CLEAN_PHOTOS = /^(BOSCH|VALEO|FEBI|KNECHT|MAHLE|MANN|TRW|TEXTAR|BREMBO|ATE|SACHS|MONROE|KYB|BILSTEIN|DELPHI|SKF|INA|LUK|GATES|CONTI|DAYCO|HELLA|NGK|DENSO|PIERBURG|LEMF|MEYLE|SWAG|NRF|NISSENS|VARTA|EXIDE|SASIC|MAXGEAR|A\.B\.S)/i
+// …these a photo under a watermark or on a coloured background…
+const POOR_PHOTOS = /^(QUINTON|TJ|MECAFILTER|DOLZ|MULTIPLEX|STORM)/i
+// …and this one a data sheet, which shows nothing of the part.
+const NO_PHOTO = /^SOREA/i
+const photoRank = (brand: string) => (CLEAN_PHOTOS.test(brand) ? 0 : POOR_PHOTOS.test(brand) ? 2 : 1)
+
+export interface PartTypePhoto {
+  src: string
+  /** From a brand known for clean photos: no need to look further. */
+  clean: boolean
+}
+
+/**
+ * A real picture of one part type for this vehicle: the catalogue's own photo
+ * of an article, from a brand that photographs its parts cleanly when one of
+ * them has it. Same request as listCarArticles, so the list page that follows
+ * is answered from Next's cache.
+ */
+export async function partTypePhoto(carId: number, genartId: number): Promise<PartTypePhoto | undefined> {
+  if (photoLookups >= PHOTO_LOOKUPS_AT_ONCE) await new Promise<void>((resolve) => photoWaiters.push(resolve))
+  photoLookups++
+  try {
+    const raw = await call<RawArticle[]>(`/v2/cars/${carId}/genart/${genartId}?PageSize=200`, {})
+    let best: { image: string; rank: number } | undefined
+    for (const a of Array.isArray(raw) ? raw : []) {
+      const image = picture(a.docs?.[0])
+      const brand = a.brand?.name ?? ''
+      if (!image || NO_PHOTO.test(brand)) continue
+      const rank = photoRank(brand)
+      if (rank === 0) return { src: image, clean: true }
+      if (!best || rank < best.rank) best = { image, rank }
+    }
+    return best ? { src: best.image, clean: false } : undefined
+  } finally {
+    photoLookups--
+    photoWaiters.shift()?.()
+  }
+}
+
 /**
  * The articles of that list that carry one of these original (manufacturer)
  * part numbers: article token → the numbers it carries (as `oeKey` writes
